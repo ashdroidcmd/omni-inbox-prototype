@@ -1,0 +1,11 @@
+node_modules
+dist
+.env
+*.log
+*.tsbuildinfo
+.DS_Store
+
+# Playwright
+apps/web/e2e/.auth
+apps/web/e2e-report
+apps/web/e2e-results

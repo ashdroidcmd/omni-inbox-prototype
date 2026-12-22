@@ -1,0 +1,13 @@
+packages:
+  - apps/*
+
+# Packages allowed to run install scripts (pnpm blocks the rest).
+onlyBuiltDependencies:
+  - "@prisma/client"
+  - "@prisma/engines"
+  - argon2
+  - esbuild
+  - prisma
+ignoredBuiltDependencies:
+  - "@nestjs/core"
+  - unrs-resolver

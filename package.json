@@ -1,0 +1,17 @@
+{
+  "name": "omni-inbox",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "dev": "pnpm --parallel --filter @omni-inbox/api --filter @omni-inbox/web run dev",
+    "db:setup": "pnpm --filter @omni-inbox/api run db:setup",
+    "build": "pnpm --filter @omni-inbox/web run build && pnpm --filter @omni-inbox/api run build",
+    "start": "pnpm --filter @omni-inbox/api run start",
+    "typecheck": "pnpm -r run typecheck",
+    "test": "pnpm --filter @omni-inbox/api run test",
+    "test:e2e": "pnpm --filter @omni-inbox/web run test:e2e"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

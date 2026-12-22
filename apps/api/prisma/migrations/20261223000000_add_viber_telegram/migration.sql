@@ -1,0 +1,3 @@
+-- AlterEnum
+ALTER TYPE "Channel" ADD VALUE 'VIBER';
+ALTER TYPE "Channel" ADD VALUE 'TELEGRAM';

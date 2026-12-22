@@ -1,0 +1,197 @@
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STAFF
+  OWNER
+}
+
+/// Where an enquiry came from.
+enum Channel {
+  EMAIL
+  MESSENGER
+  INSTAGRAM
+  WHATSAPP
+  WEBSITE
+  VIBER
+  TELEGRAM
+}
+
+enum ConversationStatus {
+  NEW
+  ASSIGNED
+  WAITING_ON_CUSTOMER
+  RESOLVED
+}
+
+enum MessageDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum ActivityType {
+  CLAIMED
+  TAKEN_OVER
+  ASSIGNED
+  MOVED
+  NOTE
+  RESOLVED
+  REOPENED
+}
+
+/// One business using Omni-Inbox. The app calls it a "workspace".
+///
+/// Every row below belongs to one tenant. Relations include `tenantId`, so the
+/// database itself refuses to link records from two different businesses.
+model Tenant {
+  id            String         @id @default(uuid())
+  name          String
+  /// What staff type to sign in, such as "torquebay".
+  slug          String         @unique
+  createdAt     DateTime       @default(now()) @map("created_at")
+  branches      Branch[]
+  users         User[]
+  conversations Conversation[]
+  messages      Message[]
+  activities    Activity[]
+
+  @@map("tenant")
+}
+
+model Branch {
+  id            String         @id @default(uuid())
+  name          String
+  users         User[]
+  conversations Conversation[]
+
+  tenantId String @map("tenant_id")
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, name])
+  @@map("branch")
+}
+
+model User {
+  id             String   @id @default(uuid())
+  username       String
+  email          String
+  hashedPassword String   @map("hashed_password")
+  role           Role[]   @default([STAFF])
+  isActive       Boolean  @default(true) @map("is_active")
+  isAway         Boolean  @default(false) @map("is_away")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  tenantId String @map("tenant_id")
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  /// Empty for the owner, who sees every branch.
+  branchId      String?        @map("branch_id")
+  branch        Branch?        @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  profile       Profile?
+  conversations Conversation[]
+  messages      Message[]
+  activities    Activity[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, username])
+  @@unique([tenantId, email])
+  @@map("user")
+}
+
+model Profile {
+  id              String    @id @default(uuid())
+  firstName       String    @map("first_name")
+  lastName        String    @map("last_name")
+  /// Shown under the name on replies, such as "Service advisor".
+  jobTitle        String?   @map("job_title")
+  phone           String?
+  /// A small square photo (resized in the browser). Served by GET /users/:id/avatar.
+  avatar          Bytes?
+  avatarType      String?   @map("avatar_type")
+  /// Changes the photo's URL, so browsers never show an old cached photo.
+  avatarUpdatedAt DateTime? @map("avatar_updated_at")
+  userId          String    @unique @map("user_id")
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profile")
+}
+
+/// One thread per customer per channel. "Overdue" and "Needs cover" are
+/// calculated from `waitingSince` and the owner's away status, never stored.
+model Conversation {
+  id             String             @id @default(uuid())
+  customerName   String             @map("customer_name")
+  /// Email address, phone number or social handle, depending on the channel.
+  customerHandle String             @map("customer_handle")
+  channel        Channel
+  status         ConversationStatus @default(NEW)
+  /// When the oldest unanswered customer message arrived. Null when answered.
+  waitingSince   DateTime?          @map("waiting_since")
+  firstReplyAt   DateTime?          @map("first_reply_at")
+  lastMessageAt  DateTime           @default(now()) @map("last_message_at")
+  createdAt      DateTime           @default(now()) @map("created_at")
+
+  tenantId String @map("tenant_id")
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  /// Empty means "Unsorted": the message arrived without a branch.
+  branchId   String?    @map("branch_id")
+  branch     Branch?    @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  ownerId    String?    @map("owner_id")
+  owner      User?      @relation(fields: [tenantId, ownerId], references: [tenantId, id], onDelete: Restrict)
+  messages   Message[]
+  activities Activity[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, channel, customerHandle])
+  @@index([tenantId, branchId, status])
+  @@map("conversation")
+}
+
+model Message {
+  id        String           @id @default(uuid())
+  direction MessageDirection
+  body      String
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  tenantId String @map("tenant_id")
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  conversationId String       @map("conversation_id")
+  conversation   Conversation @relation(fields: [tenantId, conversationId], references: [tenantId, id], onDelete: Cascade)
+  /// The staff member who replied. Empty for customer messages.
+  senderId       String?      @map("sender_id")
+  sender         User?        @relation(fields: [tenantId, senderId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, conversationId, createdAt])
+  @@map("message")
+}
+
+/// Internal history. Customers never see it.
+model Activity {
+  id        String       @id @default(uuid())
+  type      ActivityType
+  /// Note text, or the person or branch the action points at.
+  detail    String?
+  createdAt DateTime     @default(now()) @map("created_at")
+
+  tenantId String @map("tenant_id")
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  conversationId String       @map("conversation_id")
+  conversation   Conversation @relation(fields: [tenantId, conversationId], references: [tenantId, id], onDelete: Cascade)
+  /// Empty when the system did it, such as reopening on a new message.
+  userId         String?      @map("user_id")
+  user           User?        @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, conversationId, createdAt])
+  @@map("activity")
+}
