@@ -8,6 +8,7 @@ A shared inbox for businesses with several branches. Customer enquiries from Fac
 - [Test scenarios, checks and known limitations](docs/TEST_SCENARIOS.md)
 - [How I used AI](docs/AI_USAGE.md)
 - [Improvements and next steps](docs/IMPROVEMENTS.md)
+- [Setup guide (PDF): steps and environment variables](docs/Omni-Inbox-Setup-Guide.pdf)
 
 ## About
 
